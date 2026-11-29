@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New booking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=Young+Serif&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f4f1; --card:#ffffff; --ink:#1c2925; --muted:#5d6b66;
+  --line:#d3dad6; --green:#1f4d3f; --marigold:#d98e04; --on-green:#ffffff;
+  --err:#a62b1f; --ok:#1f4d3f;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#121a17; --card:#1a2420; --ink:#e8efeb; --muted:#9aa9a3;
+    --line:#2f3d37; --green:#6fbf9f; --marigold:#f0a91c; --on-green:#0f1a16;
+    --err:#ff8b7d; --ok:#6fbf9f;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:'Hanken Grotesk',system-ui,sans-serif; font-size:16px; line-height:1.45;
+  padding:24px 16px 48px;
+}
+main{max-width:520px;margin:0 auto}
+h1{font-family:'Young Serif',Georgia,serif;font-weight:400;font-size:30px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 24px}
+form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.field{margin-bottom:16px}
+label,.lbl{display:block;font-weight:500;margin-bottom:6px}
+input,select{
+  width:100%;font:inherit;color:var(--ink);background:var(--bg);
+  border:1px solid var(--line);border-radius:10px;padding:12px;
+}
+input:focus,select:focus,.tile input:focus-visible + span{outline:3px solid var(--marigold);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{position:relative}
+.tile input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.tile span{
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  min-height:64px;padding:8px;border:1px solid var(--line);border-radius:10px;
+  background:var(--bg);font-weight:500;font-size:14px;
+}
+.tile input:checked + span{background:var(--green);color:var(--on-green);border-color:var(--green)}
+.hidden{display:none}
+button{
+  width:100%;font:inherit;font-weight:700;border:0;border-radius:10px;padding:14px;
+  background:var(--marigold);color:#1c1400;cursor:pointer;margin-top:4px;
+}
+button:disabled{opacity:.6;cursor:wait}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#msg{margin-top:14px;font-weight:500;min-height:1.4em}
+#msg.ok{color:var(--ok)} #msg.err{color:var(--err)}
+@media (max-width:380px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>New booking</h1>
+  <p class="sub">Add a function to the events sheet.</p>
+
+  <form id="f" novalidate>
+    <div class="field">
+      <label for="phone">Phone number</label>
+      <input id="phone" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="10 digits" required>
+    </div>
+    <div class="field">
+      <label for="clientName">Client name</label>
+      <input id="clientName" autocomplete="off" required>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="eventDate">Date of event</label>
+        <input id="eventDate" type="date" required>
+      </div>
+      <div class="field">
+        <label for="guestCount">Guest count</label>
+        <input id="guestCount" type="number" inputmode="numeric" min="1" required>
+      </div>
+    </div>
+    <div class="field">
+      <label for="venue">Venue</label>
+      <input id="venue" autocomplete="off" required>
+    </div>
+
+    <div class="field">
+      <span class="lbl">Category</span>
+      <div class="tiles" id="tiles"></div>
+    </div>
+
+    <div class="field hidden" id="typeWrap">
+      <label for="type">Type</label>
+      <select id="type"></select>
+      <input id="typeOther" class="hidden" placeholder="Write the type" style="margin-top:8px">
+    </div>
+
+    <div class="field hidden" id="subWrap">
+      <label for="subtype">Subtype</label>
+      <select id="subtype"></select>
+    </div>
+
+    <button id="save" type="submit">Save booking</button>
+    <div id="msg" role="status" aria-live="polite"></div>
+  </form>
+</main>
+
+<script>
+// Paste your Apps Script web app URL between the quotes.
+const API_URL = 'PASTE_YOUR_WEB_APP_URL_HERE';
+
+const DATA = {
+  'Wedding Events': {
+    types: ['Christian','Hindu','Muslim'],
+    subtypes: ['Engagement','Wedding','Nikkah','Reception','Madhuramvepp','Haldi','Mylanchi','Arabic Night','Mehandi']
+  },
+  'Party Decors': {
+    types: ['Birthday','Baptism','Holy Communion','Bride to Be','Naming Ceremony','Valakappu'],
+    subtypes: []
+  },
+  'Corporate Events': {
+    types: ['Conference','Annual Day','Fest'],
+    subtypes: []
+  }
+};
+const OTHERS = 'Others';
+
+const $ = id => document.getElementById(id);
+const tiles = $('tiles'), typeSel = $('type'), subSel = $('subtype');
+let category = '';
+
+// Category tiles
+Object.keys(DATA).forEach(name => {
+  const l = document.createElement('label');
+  l.className = 'tile';
+  l.innerHTML = '<input type="radio" name="category"><span></span>';
+  l.querySelector('span').textContent = name;
+  l.querySelector('input').value = name;
+  l.querySelector('input').addEventListener('change', () => setCategory(name));
+  tiles.appendChild(l);
+});
+
+function fill(sel, items, withOthers) {
+  sel.innerHTML = '<option value="">Select</option>';
+  items.concat(withOthers ? [OTHERS] : []).forEach(v => {
+    const o = document.createElement('option');
+    o.value = o.textContent = v;
+    sel.appendChild(o);
+  });
+}
+
+function setCategory(name) {
+  category = name;
+  fill(typeSel, DATA[name].types, true);
+  $('typeWrap').classList.remove('hidden');
+  $('typeOther').classList.add('hidden');
+  $('typeOther').value = '';
+  const subs = DATA[name].subtypes;
+  $('subWrap').classList.toggle('hidden', subs.length === 0);
+  if (subs.length) fill(subSel, subs, false);
+}
+
+typeSel.addEventListener('change', () => {
+  const other = typeSel.value === OTHERS;
+  $('typeOther').classList.toggle('hidden', !other);
+  if (other) $('typeOther').focus();
+});
+
+function say(text, kind) {
+  const m = $('msg');
+  m.textContent = text;
+  m.className = kind || '';
+}
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const phone = $('phone').value.trim();
+  const type = typeSel.value === OTHERS ? $('typeOther').value.trim() : typeSel.value;
+  const hasSub = DATA[category] && DATA[category].subtypes.length > 0;
+
+  if (!/^\d{10}$/.test(phone)) return say('Enter a 10 digit phone number.', 'err');
+  if (!$('clientName').value.trim()) return say('Enter the client name.', 'err');
+  if (!$('eventDate').value) return say('Choose the date of the event.', 'err');
+  if (!$('guestCount').value || +$('guestCount').value < 1) return say('Enter the guest count.', 'err');
+  if (!$('venue').value.trim()) return say('Enter the venue.', 'err');
+  if (!category) return say('Choose a category.', 'err');
+  if (!type) return say('Choose or write the type.', 'err');
+  if (hasSub && !subSel.value) return say('Choose a subtype.', 'err');
+  if (API_URL.indexOf('PASTE_') === 0) return say('Add the web app URL in index.html first.', 'err');
+
+  const payload = {
+    phone,
+    clientName: $('clientName').value.trim(),
+    eventDate: $('eventDate').value,
+    venue: $('venue').value.trim(),
+    guestCount: +$('guestCount').value,
+    category,
+    type,
+    subtype: hasSub ? subSel.value : ''
+  };
+
+  const btn = $('save');
+  btn.disabled = true;
+  say('Saving…');
+  try {
+    // Plain-text body keeps this a simple request, so Apps Script accepts it.
+    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload) });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || 'Could not save');
+    say('Booking saved.', 'ok');
+    $('f').reset();
+    category = '';
+    $('typeWrap').classList.add('hidden');
+    $('subWrap').classList.add('hidden');
+  } catch (err) {
+    say('Not saved: ' + err.message + '. Check your connection and try again.', 'err');
+  } finally {
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
