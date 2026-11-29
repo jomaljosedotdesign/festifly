@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Festifly</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=Young+Serif&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f2f4f1;--card:#fff;--ink:#1c2925;--muted:#5d6b66;--line:#d3dad6;--green:#1f4d3f;--gold:#d98e04;--on:#fff;--err:#a62b1f}
+@media (prefers-color-scheme:dark){:root{--bg:#121a17;--card:#1a2420;--ink:#e8efeb;--muted:#9aa9a3;--line:#2f3d37;--green:#6fbf9f;--gold:#f0a91c;--on:#0f1a16;--err:#ff8b7d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Hanken Grotesk',system-ui,sans-serif;padding:20px 14px 60px}
+main{max-width:720px;margin:0 auto}
+h1{font:400 30px 'Young Serif',Georgia,serif;margin:0 0 14px}
+input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+textarea{resize:vertical}
+button{width:auto;cursor:pointer;font-weight:700}
+button.pri{background:var(--gold);border-color:var(--gold);color:#1c1400}
+:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.grid label{font-size:13px;color:var(--muted);display:block;margin-bottom:2px}
+#count{color:var(--muted);margin:10px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;display:block;width:100%;text-align:left}
+.card b{font-size:17px}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.meta{color:var(--muted);font-size:14px}
+.badge{font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--green);color:var(--on);white-space:nowrap}
+.badge.Cancelled{background:var(--err);color:#fff}
+.badge.Delayed{background:var(--gold);color:#1c1400}
+dialog{width:min(560px,94vw);max-height:90vh;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+.sec h3{margin:0 0 8px;font-size:15px}
+.hist{font-size:14px;border-top:1px solid var(--line);padding:6px 0}
+.hist small{color:var(--muted);display:block}
+.hidden{display:none}
+.tabs{display:flex;gap:8px;margin:0 0 10px}
+.tabs button{flex:1}
+.tabs button.on{background:var(--green);border-color:var(--green);color:var(--on)}
+#msg{color:var(--err);min-height:1.3em;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Festifly</h1>
+  <div class="tabs" id="tabs">
+    <button class="on" data-s="active">Active</button>
+    <button data-s="closed">Closed</button>
+    <button data-s="all">All</button>
+  </div>
+  <input id="q" type="search" placeholder="Search phone, name, category, type, subtype">
+  <div class="grid">
+    <div><label for="from">From</label><input id="from" type="date"></div>
+    <div><label for="to">To</label><input id="to" type="date"></div>
+    <div><label for="stageF">Stage</label><select id="stageF"></select></div>
+    <div><label for="catF">Category</label><select id="catF"></select></div>
+    <div><label for="sort">Sort by</label><select id="sort">
+      <option value="date">Date of event</option><option value="stage">Stage</option><option value="booking">Newest booking</option></select></div>
+  </div>
+  <div id="count">Loading…</div>
+  <div id="list"></div>
+</main>
+
+<dialog id="dlg">
+  <div class="top"><div><b id="dName" style="font-size:20px"></b><div class="meta" id="dMeta"></div></div>
+    <button id="close">Close</button></div>
+
+  <div class="sec">
+    <div class="top"><h3>Event details</h3><button id="editBtn">Edit</button></div>
+    <div id="view"></div>
+    <div id="editBox" class="hidden">
+      <label for="eDate">Date of event</label><input id="eDate" type="date">
+      <label for="eGuests">Guest count</label><input id="eGuests" type="number" min="1">
+      <label for="eVenue">Venue</label><input id="eVenue">
+      <p><button class="pri" id="saveEdit">Save changes</button> <button id="cancelEdit">Cancel</button></p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h3>Update stage or add remark</h3>
+    <select id="stageSel"></select>
+    <textarea id="remark" rows="2" placeholder="Remark (optional)" style="margin-top:8px"></textarea>
+    <p style="margin:8px 0 0"><button class="pri" id="saveUpd">Save update</button></p>
+  </div>
+
+  <div class="sec"><h3>Updates so far</h3><div id="hist"></div></div>
+  <div id="msg" role="status"></div>
+</dialog>
+
+<script>
+// Paste your Apps Script web app URL between the quotes.
+const API_URL = 'https://script.google.com/macros/s/AKfycbyQoEz5f1Wil4HidN6oPcdBPxgfxTcliKBHiy49m5v2EN4Rc6YFEUCpENnDc4NyyiKdMw/exec';
+const STAGES = ['Enquiry','Meeting','Confirmed','Billing','Completed','Delayed','Cancelled'];
+const CATS = ['Wedding Events','Party Decors','Corporate Events'];
+const $ = id => document.getElementById(id);
+const CLOSED = ['Completed','Cancelled'];
+let events = [], log = [], openId = null, scope = 'active';
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtDate = d => d ? new Date(d + 'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : '';
+const fmtTime = t => new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+
+function opts(sel, items, first) {
+  sel.innerHTML = (first ? '<option value="">' + first + '</option>' : '') +
+    items.map(i => '<option>' + i + '</option>').join('');
+}
+opts($('stageF'), STAGES, 'All stages');
+opts($('catF'), CATS, 'All categories');
+opts($('stageSel'), STAGES);
+
+async function load() {
+  try {
+    const r = await (await fetch(API_URL)).json();
+    if (!r.ok) throw new Error(r.error);
+    events = r.events; log = r.log;
+    render();
+    if (openId) showDialog(openId);
+  } catch (e) {
+    $('count').textContent = 'Could not load bookings. Check the web app URL and your connection.';
+  }
+}
+
+function render() {
+  const q = $('q').value.trim().toLowerCase(), f = $('from').value, t = $('to').value;
+  let rows = events.filter(e => {
+    const hay = [e.Phone, e['Client Name'], e.Category, e.Type, e.Subtype].join(' ').toLowerCase();
+    return (scope === 'all' || (scope === 'closed') === CLOSED.includes(e.Stage)) &&
+      (!q || hay.includes(q)) &&
+      (!$('stageF').value || e.Stage === $('stageF').value) &&
+      (!$('catF').value || e.Category === $('catF').value) &&
+      (!f || e['Date of Event'] >= f) && (!t || e['Date of Event'] <= t);
+  });
+  const s = $('sort').value;
+  rows.sort((a, b) =>
+    s === 'booking' ? b.Timestamp - a.Timestamp :
+    s === 'stage' ? (STAGES.indexOf(a.Stage) - STAGES.indexOf(b.Stage)) || String(a['Date of Event']).localeCompare(b['Date of Event']) :
+    String(a['Date of Event']).localeCompare(b['Date of Event']));
+  $('count').textContent = rows.length + (rows.length === 1 ? ' booking' : ' bookings');
+  $('list').innerHTML = rows.map(e =>
+    '<button class="card" data-id="' + e.Timestamp + '"><div class="top"><b>' + esc(e['Client Name']) +
+    '</b><span class="badge ' + esc(e.Stage) + '">' + esc(e.Stage) + '</span></div>' +
+    '<div>' + fmtDate(e['Date of Event']) + ' · ' + esc(e.Venue) + '</div>' +
+    '<div class="meta">' + esc([e.Category, e.Type, e.Subtype].filter(Boolean).join(' / ')) +
+    ' · ' + esc(e['Guest Count']) + ' guests · ' + esc(e.Phone) + '</div></button>').join('');
+}
+
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  scope = b.dataset.s;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  render();
+});
+['q','from','to','stageF','catF','sort'].forEach(id => $(id).addEventListener('input', render));
+$('list').addEventListener('click', e => {
+  const c = e.target.closest('.card');
+  if (c) { openId = c.dataset.id; showDialog(openId); $('dlg').showModal(); }
+});
+$('close').onclick = () => { openId = null; $('dlg').close(); };
+
+function showDialog(id) {
+  const e = events.find(x => String(x.Timestamp) === String(id));
+  if (!e) return;
+  $('dName').textContent = e['Client Name'];
+  $('dMeta').textContent = [e.Phone, e.Category, e.Type, e.Subtype].filter(Boolean).join(' · ');
+  $('view').innerHTML = '<div>' + fmtDate(e['Date of Event']) + '</div><div>' + esc(e.Venue) + '</div><div>' +
+    esc(e['Guest Count']) + ' guests</div>' +
+    (e.Remarks ? '<div class="meta" style="margin-top:6px">First remark: ' + esc(e.Remarks) + '</div>' : '');
+  $('eDate').value = e['Date of Event']; $('eGuests').value = e['Guest Count']; $('eVenue').value = e.Venue;
+  $('view').classList.remove('hidden'); $('editBox').classList.add('hidden'); $('editBtn').classList.remove('hidden');
+  $('stageSel').value = e.Stage; $('remark').value = ''; $('msg').textContent = '';
+  const h = log.filter(l => String(l.id) === String(id)).sort((a, b) => b.t - a.t);
+  $('hist').innerHTML = h.length ? h.map(l => '<div class="hist"><small>' + fmtTime(l.t) + ' · ' + esc(l.action) +
+    '</small>' + esc(l.detail) + '</div>').join('') : '<div class="meta">No updates yet.</div>';
+}
+
+$('editBtn').onclick = () => { $('view').classList.add('hidden'); $('editBox').classList.remove('hidden'); $('editBtn').classList.add('hidden'); };
+$('cancelEdit').onclick = () => showDialog(openId);
+
+async function send(payload, btn) {
+  if (API_URL.indexOf('PASTE_') === 0) { $('msg').textContent = 'Add the web app URL in dashboard.html first.'; return; }
+  btn.disabled = true; $('msg').textContent = 'Saving…';
+  try {
+    const r = await (await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload) })).json();
+    if (!r.ok) throw new Error(r.error || 'Could not save');
+    await load();
+    $('msg').textContent = '';
+  } catch (e) {
+    $('msg').textContent = 'Not saved: ' + e.message;
+  } finally { btn.disabled = false; }
+}
+
+$('saveUpd').onclick = function () {
+  send({ action: 'update', id: openId, stage: $('stageSel').value, remark: $('remark').value.trim() }, this);
+};
+$('saveEdit').onclick = function () {
+  if (!$('eDate').value || !$('eVenue').value.trim() || +$('eGuests').value < 1) { $('msg').textContent = 'Fill date, guest count and venue.'; return; }
+  send({ action: 'edit', id: openId, eventDate: $('eDate').value, guestCount: +$('eGuests').value, venue: $('eVenue').value.trim() }, this);
+};
+
+load();
+</script>
+</body>
+</html>
