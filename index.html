@@ -33,11 +33,11 @@ h1{font-family:'Young Serif',Georgia,serif;font-weight:400;font-size:30px;margin
 form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
 .field{margin-bottom:16px}
 label,.lbl{display:block;font-weight:500;margin-bottom:6px}
-input,select{
-  width:100%;font:inherit;color:var(--ink);background:var(--bg);
+input,select,textarea{
+  width:100%;resize:vertical;font:inherit;color:var(--ink);background:var(--bg);
   border:1px solid var(--line);border-radius:10px;padding:12px;
 }
-input:focus,select:focus,.tile input:focus-visible + span{outline:3px solid var(--marigold);outline-offset:1px}
+input:focus,select:focus,textarea:focus,.tile input:focus-visible + span{outline:3px solid var(--marigold);outline-offset:1px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tile{position:relative}
@@ -103,6 +103,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
     <div class="field hidden" id="subWrap">
       <label for="subtype">Subtype</label>
       <select id="subtype"></select>
+    </div>
+
+    <div class="field">
+      <label for="remarks">Remarks (optional)</label>
+      <textarea id="remarks" rows="3"></textarea>
     </div>
 
     <button id="save" type="submit">Save booking</button>
@@ -201,7 +206,8 @@ $('f').addEventListener('submit', async e => {
     guestCount: +$('guestCount').value,
     category,
     type,
-    subtype: hasSub ? subSel.value : ''
+    subtype: hasSub ? subSel.value : '',
+    remarks: $('remarks').value.trim()
   };
 
   const btn = $('save');
