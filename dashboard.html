@@ -57,6 +57,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <div><label for="sort">Sort by</label><select id="sort">
       <option value="date">Date of event</option><option value="stage">Stage</option><option value="booking">Newest booking</option></select></div>
   </div>
+  <button id="clear" type="button">Clear filters</button>
   <div id="count">Loading…</div>
   <div id="list"></div>
 </main>
@@ -144,6 +145,10 @@ function render() {
     ' · ' + esc(e['Guest Count']) + ' guests · ' + esc(e.Phone) + '</div></button>').join('');
 }
 
+$('clear').onclick = () => {
+  ['q','from','to','stageF','catF'].forEach(id => { $(id).value = ''; });
+  render();
+};
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
